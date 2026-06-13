@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#A855F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="1to9">
+<meta name="description" content="反射神経サバイバル競技ゲーム。1→9を順番にタップせよ。">
+<link rel="manifest" href="manifest.json">
+<title>1to9 SURVIVE</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;overflow:hidden}
+body{height:100%;overflow:hidden;background:#000;touch-action:none}
+#g{
+  background:#000;
+  width:100%;
+  height:100dvh;
+  font-family:'Courier New',monospace;
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:env(safe-area-inset-top,12px) 14px env(safe-area-inset-bottom,12px);
+  user-select:none;
+  position:relative;
+  overflow:hidden;
+  touch-action:manipulation;
+}
+.scanline{
+  position:absolute;top:0;left:0;right:0;bottom:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+  pointer-events:none;z-index:0;
+}
+.layer{position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center}
+
+/* ── TITLE ── */
+#title-screen{justify-content:center;flex:1;gap:clamp(14px,4vh,28px)}
+.game-title{
+  font-size:clamp(40px,14vw,72px);font-weight:900;letter-spacing:10px;
+  color:#A855F7;text-shadow:0 0 20px #A855F7,0 0 40px #A855F7,0 0 60px #7C3AED;
+}
+.game-sub{font-size:clamp(11px,3.5vw,16px);letter-spacing:7px;color:#22D3EE;text-shadow:0 0 10px #22D3EE}
+.how-to{font-size:clamp(11px,3.2vw,14px);color:#666;letter-spacing:1.5px;text-align:center;line-height:2.3}
+.start-btn{
+  padding:clamp(16px,4.5vh,22px) clamp(40px,12vw,64px);
+  background:rgba(168,85,247,0.15);border:2px solid #A855F7;color:#A855F7;
+  font-family:'Courier New',monospace;font-size:clamp(16px,5vw,22px);font-weight:700;letter-spacing:5px;
+  cursor:pointer;text-shadow:0 0 10px #A855F7;
+  box-shadow:0 0 30px rgba(168,85,247,0.5),inset 0 0 20px rgba(168,85,247,0.1);
+  border-radius:8px;touch-action:manipulation;
+}
+.start-btn:active{background:rgba(168,85,247,0.3);transform:scale(0.97)}
+
+/* ── HUD ── */
+#hud{display:none;flex:1;gap:clamp(5px,1.5vh,10px);padding-top:2px}
+#time-bar-bg{height:clamp(6px,1.5vw,10px);background:#111;border:1px solid #333;border-radius:4px;overflow:hidden;width:100%}
+#time-bar{height:100%;background:linear-gradient(90deg,#7C3AED,#A855F7,#22D3EE);border-radius:4px;transition:width 0.1s linear}
+#combo-bar-wrap{width:100%;height:3px;background:#111;border-radius:2px;overflow:hidden}
+#combo-bar{height:100%;width:0%;background:linear-gradient(90deg,#F59E0B,#EF4444);transition:width 0.3s;border-radius:2px}
+#hud-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:2px 0}
+.hud-item{text-align:center}
+.hud-label{font-size:clamp(8px,2.5vw,11px);letter-spacing:3px;color:#555}
+.hud-val{font-size:clamp(20px,6vw,30px);font-weight:900;letter-spacing:2px}
+#loop-val{color:#A855F7;text-shadow:0 0 15px #A855F7}
+#time-val{color:#22D3EE;text-shadow:0 0 15px #22D3EE}
+#combo-val{color:#F59E0B;text-shadow:0 0 15px #F59E0B}
+#round-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:1px 0}
+.round-label{font-size:clamp(9px,2.5vw,12px);letter-spacing:3px;color:#555}
+#round-val{color:#A855F7;font-size:clamp(12px,3.8vw,16px);font-weight:700}
+#target-num{color:#22D3EE;font-size:clamp(14px,4.2vw,18px);font-weight:900}
+
+/* ── GRID ── */
+#grid{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:clamp(8px,2.5vw,14px);
+  width:100%;max-width:420px;
+  margin:auto;
+}
+.cell{
+  aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(28px,9vw,48px);font-weight:900;
+  cursor:pointer;position:relative;border-radius:12px;
+  border:2px solid #444;background:#111;color:#ccc;
+  text-shadow:0 0 6px rgba(255,255,255,0.2);
+  touch-action:manipulation;transition:transform 0.08s;
+}
+.cell.active{border-color:#A855F7;color:#A855F7;background:#0d0a14;text-shadow:0 0 15px #A855F7;box-shadow:0 0 15px rgba(168,85,247,0.4),inset 0 0 15px rgba(168,85,247,0.05)}
+.cell.next-target{border-color:#22D3EE;color:#22D3EE;background:#050f14;text-shadow:0 0 15px #22D3EE;box-shadow:0 0 20px rgba(34,211,238,0.5),inset 0 0 15px rgba(34,211,238,0.08);animation:pulse-target 0.6s ease infinite alternate}
+.cell.correct{border-color:#22D3EE;background:rgba(34,211,238,0.15);color:#22D3EE;transform:scale(0.9);box-shadow:0 0 30px rgba(34,211,238,0.8)}
+.cell.wrong{border-color:#EF4444;background:rgba(239,68,68,0.15);color:#EF4444;transform:scale(0.9);animation:shake 0.3s}
+.cell.inactive-num{border-color:#2a2a2a;color:#777;background:#0a0a0a;text-shadow:none}
+@keyframes pulse-target{from{box-shadow:0 0 15px rgba(34,211,238,0.4)}to{box-shadow:0 0 35px rgba(34,211,238,0.9),inset 0 0 20px rgba(34,211,238,0.1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* ── OVERLAYS ── */
+#flash-overlay{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;opacity:0;z-index:10;transition:opacity 0.15s}
+#feedback{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);font-size:clamp(20px,6vw,32px);font-weight:900;letter-spacing:6px;opacity:0;pointer-events:none;z-index:20;text-align:center;transition:opacity 0.15s;white-space:nowrap}
+#round-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;pointer-events:none;z-index:20;transition:opacity 0.3s}
+#round-banner-title{font-size:clamp(20px,6vw,30px);font-weight:900;color:#22D3EE;letter-spacing:5px;text-shadow:0 0 20px #22D3EE}
+#round-banner-sub{font-size:clamp(13px,3.8vw,16px);letter-spacing:5px;color:#A855F7;margin-top:4px}
+#loop-banner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;pointer-events:none;z-index:21;transition:opacity 0.3s}
+#loop-banner-title{font-size:clamp(30px,9vw,42px);font-weight:900;color:#A855F7;letter-spacing:7px;text-shadow:0 0 30px #A855F7}
+#loop-banner-sub{font-size:clamp(12px,3.5vw,15px);letter-spacing:5px;color:#22D3EE;margin-top:4px}
+#danger-glow{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;opacity:0;z-index:0;box-shadow:inset 0 0 80px rgba(239,68,68,0.35);transition:opacity 0.2s}
+.tap-ring{position:absolute;border-radius:50%;border:2px solid #22D3EE;pointer-events:none;animation:tap-expand 0.4s ease-out forwards}
+@keyframes tap-expand{from{width:0;height:0;opacity:0.8;transform:translate(-50%,-50%)}to{width:90px;height:90px;opacity:0;transform:translate(-50%,-50%)}}
+
+/* ── RESULT ── */
+#result-screen{display:none;flex:1;justify-content:center;gap:clamp(8px,2vh,14px)}
+.result-title{font-size:clamp(10px,3vw,14px);letter-spacing:8px;color:#555}
+.result-loop{font-size:clamp(56px,17vw,80px);font-weight:900;color:#A855F7;letter-spacing:4px;text-shadow:0 0 30px #A855F7,0 0 60px #7C3AED;line-height:1}
+.result-loop-label{font-size:clamp(10px,3vw,13px);letter-spacing:6px;color:#A855F7}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2vw,10px);width:100%;max-width:360px}
+.stat-box{border:1px solid #222;background:#0a0a0a;padding:clamp(10px,3vw,14px);border-radius:8px}
+.stat-label{font-size:clamp(8px,2.2vw,10px);letter-spacing:3px;color:#555;margin-bottom:4px}
+.stat-value{font-size:clamp(16px,5vw,22px);font-weight:700;color:#22D3EE}
+.result-main-btns{display:flex;gap:clamp(8px,2.5vw,12px);flex-wrap:wrap;justify-content:center}
+.r-btn{
+  padding:clamp(13px,3.5vh,18px) clamp(20px,5.5vw,32px);
+  font-family:'Courier New',monospace;font-size:clamp(12px,3.5vw,15px);
+  letter-spacing:3px;cursor:pointer;border-radius:8px;font-weight:700;
+  touch-action:manipulation;transition:transform 0.1s;
+}
+.r-btn.primary{background:#A855F7;border:2px solid #A855F7;color:#fff;box-shadow:0 0 25px rgba(168,85,247,0.7),0 0 50px rgba(168,85,247,0.3)}
+.r-btn.secondary{background:#0a0a0a;border:2px solid #22D3EE;color:#22D3EE;box-shadow:0 0 20px rgba(34,211,238,0.5),0 0 40px rgba(34,211,238,0.2)}
+.r-btn.top-btn{background:#0a0a0a;border:1.5px solid #444;color:#888;font-size:clamp(10px,2.8vw,12px);letter-spacing:2px;padding:clamp(11px,3vh,16px) 18px}
+.r-btn:active{transform:scale(0.93)}
+
+/* ── SHARE PANEL ── */
+#share-panel{display:none;flex-direction:column;align-items:center;gap:clamp(8px,2vw,12px);width:100%;max-width:360px}
+#share-panel-title{font-size:clamp(9px,2.5vw,11px);letter-spacing:4px;color:#555}
+.sns-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(5px,1.8vw,10px);width:100%}
+.sns-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(3px,1vw,6px);padding:clamp(8px,2.5vw,14px) 2px;
+  border-radius:12px;cursor:pointer;border:none;
+  font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:clamp(7px,1.8vw,10px);font-weight:700;letter-spacing:0.5px;
+  touch-action:manipulation;transition:transform 0.12s,opacity 0.12s;
+}
+.sns-btn:active{transform:scale(0.88);opacity:0.8}
+.sns-x{background:#000;color:#fff;border:1.5px solid #555}
+.sns-ig{background:linear-gradient(135deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%);color:#fff}
+.sns-line{background:#06C755;color:#fff}
+.sns-fb{background:#1877F2;color:#fff}
+.sns-tt{background:#010101;color:#fff;border:1.5px solid #555}
+.sns-icon-wrap{width:clamp(22px,7vw,34px);height:clamp(22px,7vw,34px);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.sns-icon-wrap svg{width:100%;height:100%}
+.copy-row{display:flex;gap:8px;width:100%;align-items:center}
+#copy-text-box{flex:1;background:#0a0a0a;border:1px solid #333;color:#666;font-family:'Courier New',monospace;font-size:clamp(8px,2vw,10px);padding:8px;border-radius:6px;resize:none;height:58px;line-height:1.6}
+#copy-btn{padding:8px 14px;background:transparent;border:1px solid #555;color:#888;font-family:'Courier New',monospace;font-size:clamp(8px,2vw,10px);letter-spacing:2px;cursor:pointer;border-radius:6px;white-space:nowrap;touch-action:manipulation}
+#copy-btn.copied{border-color:#22D3EE;color:#22D3EE}
+#share-back-btn{font-size:clamp(10px,2.8vw,12px);letter-spacing:3px;color:#444;cursor:pointer;background:none;border:none;font-family:'Courier New',monospace;touch-action:manipulation;padding:8px 16px}
+
+/* ── INSTALL BANNER ── */
+#install-banner{
+  position:fixed;bottom:env(safe-area-inset-bottom,0);left:0;right:0;
+  background:#111;border-top:1px solid #333;
+  padding:12px 16px;display:none;
+  flex-direction:row;align-items:center;justify-content:space-between;
+  z-index:100;gap:10px;
+}
+#install-text{font-size:12px;color:#aaa;letter-spacing:1px;flex:1}
+#install-btn{padding:8px 18px;background:#A855F7;border:none;color:#fff;font-family:'Courier New',monospace;font-size:11px;font-weight:700;letter-spacing:2px;border-radius:6px;cursor:pointer;touch-action:manipulation}
+#install-close{background:none;border:none;color:#555;font-size:18px;cursor:pointer;padding:4px 8px}
+</style>
+</head>
+<body>
+<div id="g">
+  <div class="scanline"></div>
+  <div id="danger-glow"></div>
+  <div id="flash-overlay"></div>
+  <div id="feedback"></div>
+  <div id="round-banner"><div id="round-banner-title"></div><div id="round-banner-sub"></div></div>
+  <div id="loop-banner"><div id="loop-banner-title"></div><div id="loop-banner-sub"></div></div>
+
+  <!-- TITLE -->
+  <div id="title-screen" class="layer">
+    <div class="game-title">1to9</div>
+    <div class="game-sub">SURVIVE</div>
+    <div class="how-to">
+      1 → 2 → 3 → … → 9 を順番にタップ<br>
+      <span style="color:#A855F7">ROUND完走ごとに +3秒延命</span><br>
+      ミスで即死 · 時間切れで即死
+    </div>
+    <button class="start-btn" id="start-btn">▶ START</button>
+    <div style="font-size:clamp(8px,2.2vw,11px);letter-spacing:3px;color:#333;margin-top:8px">SURVIVAL ARCADE · REFLEX TEST</div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="layer">
+    <div id="time-bar-bg"><div id="time-bar"></div></div>
+    <div id="combo-bar-wrap"><div id="combo-bar"></div></div>
+    <div id="hud-row">
+      <div class="hud-item"><div class="hud-label">LOOP</div><div class="hud-val" id="loop-val">0</div></div>
+      <div class="hud-item"><div class="hud-label">TIME</div><div class="hud-val" id="time-val">3.0</div></div>
+      <div class="hud-item"><div class="hud-label">COMBO</div><div class="hud-val" id="combo-val">0</div></div>
+    </div>
+    <div id="round-row">
+      <div class="round-label">ROUND <span id="round-val">1</span> / 9</div>
+      <div class="round-label">NEXT → <span id="target-num">1</span></div>
+    </div>
+    <div id="grid"></div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result-screen" class="layer">
+    <div class="result-title">GAME OVER</div>
+    <div class="result-loop" id="r-loop">0</div>
+    <div class="result-loop-label">LOOP</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">SURVIVAL TIME</div><div class="stat-value" id="r-time">0.0s</div></div>
+      <div class="stat-box"><div class="stat-label">MAX COMBO</div><div class="stat-value" id="r-combo">0</div></div>
+      <div class="stat-box"><div class="stat-label">AVG REACTION</div><div class="stat-value" id="r-react">0.00s</div></div>
+      <div class="stat-box"><div class="stat-label">PERFECT RATE</div><div class="stat-value" id="r-perf">0%</div></div>
+    </div>
+    <div class="result-main-btns">
+      <button class="r-btn primary" id="retry-btn">▶ RETRY</button>
+      <button class="r-btn secondary" id="share-open-btn">↗ SHARE</button>
+      <button class="r-btn top-btn" id="top-btn">⌂ TOP</button>
+    </div>
+    <div id="share-panel">
+      <div id="share-panel-title">— SHARE YOUR SCORE —</div>
+      <div class="sns-grid">
+        <button class="sns-btn sns-x" id="btn-x">
+          <div class="sns-icon-wrap"><svg viewBox="0 0 24 24" fill="white"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.261 5.635L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></div>
+          X
+        </button>
+        <button class="sns-btn sns-ig" id="btn-ig">
+          <div class="sns-icon-wrap"><svg viewBox="0 0 24 24" fill="white"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg></div>
+          Instagram
+        </button>
+        <button class="sns-btn sns-line" id="btn-line">
+          <div class="sns-icon-wrap"><svg viewBox="0 0 48 48" fill="white"><path d="M24 4C12.95 4 4 11.86 4 21.5c0 5.9 3.4 11.13 8.67 14.44-.38 1.42-1.37 5.13-1.57 5.92-.25.98.36 1.97 1.38 1.97.27 0 .54-.08.78-.24 1.25-.82 9.03-5.96 12.34-8.14.46.04.93.05 1.4.05 11.05 0 20-7.86 20-17.5S35.05 4 24 4z"/></svg></div>
+          LINE
+        </button>
+        <button class="sns-btn sns-fb" id="btn-fb">
+          <div class="sns-icon-wrap"><svg viewBox="0 0 24 24" fill="white"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></div>
+          Facebook
+        </button>
+        <button class="sns-btn sns-tt" id="btn-tt">
+          <div class="sns-icon-wrap"><svg viewBox="0 0 24 24" fill="white"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.34 6.34 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.75a8.26 8.26 0 004.84 1.56V6.87a4.85 4.85 0 01-1.07-.18z"/></svg></div>
+          TikTok
+        </button>
+      </div>
+      <div class="copy-row">
+        <textarea id="copy-text-box" readonly></textarea>
+        <button id="copy-btn">COPY</button>
+      </div>
+      <button id="share-back-btn">← BACK</button>
+    </div>
+  </div>
+</div>
+
+<!-- PWA Install Banner -->
+<div id="install-banner">
+  <span id="install-text">ホーム画面に追加してアプリとして使えます</span>
+  <button id="install-btn">インストール</button>
+  <button id="install-close">×</button>
+</div>
+
+<script>
+// ── PWA ──
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;
+  const b=document.getElementById('install-banner');
+  b.style.display='flex';
+});
+document.getElementById('install-btn').addEventListener('click',()=>{
+  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(()=>{deferredPrompt=null;document.getElementById('install-banner').style.display='none';});}
+});
+document.getElementById('install-close').addEventListener('click',()=>{document.getElementById('install-banner').style.display='none';});
+window.addEventListener('appinstalled',()=>{document.getElementById('install-banner').style.display='none';});
+
+// ── GAME ──
+const $=id=>document.getElementById(id);
+let state={},raf,lastTick,reactionTimes=[],lastTapTime,totalTaps=0,correctTaps=0,gameStartTime,inputLocked=false,shareTextCache='';
+
+function shuffle(a){const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
+function initState(){return{phase:'ready',timeLeft:3.0,maxTime:3.0,currentTarget:1,loopCount:0,combo:0,maxCombo:0,round:1,gridNumbers:shuffle([1,2,3,4,5,6,7,8,9]),isGameOver:false}}
+
+function buildGrid(numbers,target){
+  const grid=$('grid');grid.innerHTML='';
+  numbers.forEach(n=>{
+    const c=document.createElement('div');c.className='cell';c.textContent=n;c.dataset.num=n;
+    if(n===target)c.classList.add('next-target');
+    else if(n>target)c.classList.add('inactive-num');
+    else c.classList.add('active');
+    c.addEventListener('pointerdown',e=>{e.preventDefault();handleTap(n,c)});
+    grid.appendChild(c);
+  });
+}
+
+function updateHUD(){
+  $('loop-val').textContent=state.loopCount;
+  $('time-val').textContent=state.timeLeft.toFixed(1);
+  $('combo-val').textContent=state.combo;
+  $('target-num').textContent=state.currentTarget;
+  $('round-val').textContent=state.round;
+  const pct=Math.max(0,(state.timeLeft/state.maxTime)*100);
+  $('time-bar').style.width=pct+'%';
+  if(state.timeLeft<=1.0){
+    $('time-bar').style.background='linear-gradient(90deg,#EF4444,#F59E0B)';
+    $('danger-glow').style.opacity=Math.min(0.8,1-state.timeLeft+0.2).toFixed(2);
+    $('time-val').style.color='#EF4444';$('time-val').style.textShadow='0 0 20px #EF4444';
+  } else {
+    $('time-bar').style.background='linear-gradient(90deg,#7C3AED,#A855F7,#22D3EE)';
+    $('danger-glow').style.opacity=0;
+    $('time-val').style.color='#22D3EE';$('time-val').style.textShadow='0 0 15px #22D3EE';
+  }
+  $('combo-bar').style.width=Math.min(100,state.combo*5)+'%';
+}
+
+function showFeedback(text,color){
+  const fb=$('feedback');fb.textContent=text;fb.style.color=color;fb.style.textShadow=`0 0 20px ${color}`;
+  fb.style.opacity=1;clearTimeout(fb._t);fb._t=setTimeout(()=>{fb.style.opacity=0},450);
+}
+function flashScreen(color,dur=150){
+  const fl=$('flash-overlay');fl.style.background=color;fl.style.opacity=0.35;
+  clearTimeout(fl._t);fl._t=setTimeout(()=>{fl.style.opacity=0},dur);
+}
+function spawnRing(cell){
+  const r=document.createElement('div');r.className='tap-ring';cell.appendChild(r);setTimeout(()=>r.remove(),450);
+}
+function showRoundBanner(n){
+  const b=$('round-banner');
+  $('round-banner-title').textContent='ROUND '+n+' CLEAR';
+  $('round-banner-sub').textContent='+3 SEC';
+  b.style.opacity=1;clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity=0},700);
+}
+function showLoopBanner(){
+  const b=$('loop-banner');
+  $('loop-banner-title').textContent='LOOP '+state.loopCount;
+  $('loop-banner-sub').textContent='PERFECT LOOP · +3 SEC';
+  b.style.opacity=1;clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity=0},900);
+}
+
+function handleTap(num,cell){
+  if(state.phase!=='playing'||state.isGameOver||inputLocked)return;
+  totalTaps++;
+  const now=Date.now();
+  if(lastTapTime)reactionTimes.push((now-lastTapTime)/1000);
+  lastTapTime=now;
+  if(num===state.currentTarget){
+    correctTaps++;state.combo++;if(state.combo>state.maxCombo)state.maxCombo=state.combo;
+    cell.classList.remove('next-target');cell.classList.add('correct');spawnRing(cell);
+    if(state.combo>=10)showFeedback(state.combo+' COMBO','#F59E0B');
+    else if(state.combo>=5)showFeedback(state.combo+' COMBO','#F59E0B');
+    if(state.combo>=10)flashScreen('rgba(245,158,11,0.15)');
+    if(state.currentTarget===state.round){
+      inputLocked=true;const cr=state.round;
+      if(cr===9){setTimeout(()=>loopComplete(),250);}
+      else{
+        state.timeLeft=Math.min(state.timeLeft+3.0,20.0);state.maxTime=Math.max(state.maxTime,state.timeLeft);
+        flashScreen('rgba(34,211,238,0.25)',300);showRoundBanner(cr);
+        setTimeout(()=>{state.round++;state.currentTarget=1;state.gridNumbers=shuffle([1,2,3,4,5,6,7,8,9]);buildGrid(state.gridNumbers,state.currentTarget);inputLocked=false;},420);
+      }
+    } else {state.currentTarget++;setTimeout(()=>buildGrid(state.gridNumbers,state.currentTarget),110);}
+  } else {
+    cell.classList.add('wrong');flashScreen('rgba(239,68,68,0.5)');gameOver();
+  }
+}
+
+function loopComplete(){
+  state.loopCount++;state.timeLeft=Math.min(state.timeLeft+3.0,20.0);state.maxTime=Math.max(state.maxTime,state.timeLeft);
+  state.round=1;state.currentTarget=1;state.gridNumbers=shuffle([1,2,3,4,5,6,7,8,9]);
+  flashScreen('rgba(168,85,247,0.5)',400);showLoopBanner();
+  setTimeout(()=>{buildGrid(state.gridNumbers,state.currentTarget);inputLocked=false;},520);
+}
+
+function gameOver(){
+  state.isGameOver=true;state.phase='gameover';cancelAnimationFrame(raf);
+  setTimeout(showResult,700);
+}
+
+function buildShareText(){
+  const elapsed=((Date.now()-gameStartTime)/1000).toFixed(1);
+  return `1to9 SURVIVE\n\nLOOP ${state.loopCount}\nSURVIVAL TIME ${elapsed}s\nMAX COMBO ${state.maxCombo}\n\nあなたはどこまで生き残れる？\n#1to9SURVIVE`;
+}
+
+function showResult(){
+  $('hud').style.display='none';
+  $('result-screen').style.display='flex';
+  $('share-panel').style.display='none';
+  $('r-loop').textContent=state.loopCount;
+  const elapsed=((Date.now()-gameStartTime)/1000).toFixed(1);
+  $('r-time').textContent=elapsed+'s';
+  $('r-combo').textContent=state.maxCombo;
+  const avgR=reactionTimes.length>0?(reactionTimes.reduce((a,b)=>a+b,0)/reactionTimes.length):0;
+  $('r-react').textContent=avgR.toFixed(2)+'s';
+  $('r-perf').textContent=(totalTaps>0?Math.round((correctTaps/totalTaps)*100):0)+'%';
+  shareTextCache=buildShareText();
+  $('copy-text-box').value=shareTextCache;
+}
+
+function goToTop(){
+  cancelAnimationFrame(raf);state={};
+  $('hud').style.display='none';
+  $('result-screen').style.display='none';
+  $('share-panel').style.display='none';
+  $('title-screen').style.display='flex';
+  $('danger-glow').style.opacity=0;
+  $('flash-overlay').style.opacity=0;
+}
+
+function startGame(){
+  state=initState();state.phase='playing';
+  reactionTimes=[];totalTaps=0;correctTaps=0;lastTapTime=null;inputLocked=false;
+  gameStartTime=Date.now();
+  $('title-screen').style.display='none';
+  $('result-screen').style.display='none';
+  $('hud').style.display='flex';
+  $('danger-glow').style.opacity=0;
+  buildGrid(state.gridNumbers,state.currentTarget);updateHUD();
+  lastTick=performance.now();tick();
+}
+
+function tick(){
+  if(!state||state.isGameOver)return;
+  const now=performance.now();const dt=(now-lastTick)/1000;lastTick=now;
+  state.timeLeft=Math.max(0,state.timeLeft-dt);updateHUD();
+  if(state.timeLeft<=0){gameOver();return;}
+  raf=requestAnimationFrame(tick);
+}
+
+$('start-btn').addEventListener('click',startGame);
+$('retry-btn').addEventListener('click',startGame);
+$('top-btn').addEventListener('click',goToTop);
+$('share-open-btn').addEventListener('click',()=>{
+  $('share-panel').style.display='flex';
+  $('copy-btn').textContent='COPY';$('copy-btn').classList.remove('copied');
+});
+$('share-back-btn').addEventListener('click',()=>{$('share-panel').style.display='none'});
+$('btn-x').addEventListener('click',()=>window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(shareTextCache),'_blank'));
+$('btn-ig').addEventListener('click',()=>{
+  if(navigator.clipboard)navigator.clipboard.writeText(shareTextCache).catch(()=>{});
+  alert('テキストをコピーしました！\nInstagramアプリに貼り付けてください。');
+});
+$('btn-line').addEventListener('click',()=>window.open('https://social-plugins.line.me/lineit/share?text='+encodeURIComponent(shareTextCache),'_blank'));
+$('btn-fb').addEventListener('click',()=>window.open('https://www.facebook.com/sharer/sharer.php?quote='+encodeURIComponent(shareTextCache),'_blank'));
+$('btn-tt').addEventListener('click',()=>{
+  if(navigator.clipboard)navigator.clipboard.writeText(shareTextCache).catch(()=>{});
+  alert('テキストをコピーしました！\nTikTokアプリに貼り付けてください。');
+});
+$('copy-btn').addEventListener('click',()=>{
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(shareTextCache).then(()=>{
+      $('copy-btn').textContent='COPIED!';$('copy-btn').classList.add('copied');
+      setTimeout(()=>{$('copy-btn').textContent='COPY';$('copy-btn').classList.remove('copied');},2000);
+    }).catch(()=>{$('copy-text-box').select();});
+  } else {$('copy-text-box').select();}
+});
+
+// スクロール防止
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+</script>
+</body>
+</html>
